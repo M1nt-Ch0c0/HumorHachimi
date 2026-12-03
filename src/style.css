@@ -1,0 +1,97 @@
+:root {
+  --font-serif-cjk: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  --font-sans-cjk: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+
+  --color-ink-bg: #0c0a09;
+  --color-ink-panel: rgba(16, 13, 11, 0.82);
+  --color-gold: #e8b85c;
+  --color-gold-bright: #ffe08a;
+  --color-crimson: #d93829;
+  --color-haqi: #ff6b35;
+  --color-jade: #4cd9a0;
+  --color-parchment: #f5ebd6;
+  --color-muted: #a69882;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--color-ink-bg);
+  color: var(--color-parchment);
+  font-family: var(--font-sans-cjk);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  touch-action: none;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #1c1613 0%, #090706 100%);
+}
+
+#canvas-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  outline: none;
+}
+
+#danmaku-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#ui-root {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+#ui-root button,
+#ui-root a,
+#ui-root input,
+#ui-root [data-interactive='true'] {
+  pointer-events: auto;
+}
+
+.meme-title-serif {
+  font-family: var(--font-serif-cjk);
+  letter-spacing: 0.14em;
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.9),
+    0 0 28px rgba(232, 184, 92, 0.35);
+}
+
+.ink-frame {
+  background: var(--color-ink-panel);
+  border: 1px solid rgba(232, 184, 92, 0.35);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.72),
+    inset 0 0 20px rgba(232, 184, 92, 0.08);
+  backdrop-filter: blur(8px);
+}
