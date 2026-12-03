@@ -222,10 +222,10 @@ kbd {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.95),
-    1px 1px 0 rgba(0, 0, 0, 0.9),
-    -1px -1px 0 rgba(0, 0, 0, 0.8);
-  opacity: 0.9;
+    0 2px 6px rgba(0, 0, 0, 0.92),
+    1px 1px 0 rgba(0, 0, 0, 0.85),
+    -1px -1px 0 rgba(0, 0, 0, 0.72);
+  opacity: 0.82;
   will-change: transform;
   animation-name: hh-danmaku-fly;
   animation-timing-function: linear;
@@ -233,23 +233,23 @@ kbd {
 }
 
 .hh-danmaku-sm {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .hh-danmaku-md {
-  font-size: 19px;
+  font-size: 17px;
 }
 
 .hh-danmaku-lg {
-  font-size: 24px;
+  font-size: 20px;
 }
 
 .hh-danmaku-item.is-emphasis {
-  padding: 2px 12px;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: rgba(11, 10, 13, 0.56);
-  border: 1px solid rgba(247, 216, 139, 0.45);
-  opacity: 0.98;
+  background: rgba(11, 10, 13, 0.5);
+  border: 1px solid rgba(247, 216, 139, 0.42);
+  opacity: 0.9;
 }
 
 @keyframes hh-danmaku-fly {

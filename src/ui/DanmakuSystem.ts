@@ -87,6 +87,18 @@ export interface DanmakuOptions {
   now?: () => number;
 }
 
+export const DEFAULT_DANMAKU_LANE_COUNT = 5;
+export const DEFAULT_DANMAKU_MAX_CONCURRENT = 7;
+
+/** Maps a lane index into the upper viewport band (12%–30%) above the 3D combat center */
+export function computeDanmakuLaneTopPercent(lane: number, laneCount = DEFAULT_DANMAKU_LANE_COUNT): number {
+  const minTop = 12.5;
+  const maxTop = 29.5;
+  if (laneCount <= 1) return minTop;
+  const clamped = Math.max(0, Math.min(laneCount - 1, lane));
+  return Number((minTop + (clamped / (laneCount - 1)) * (maxTop - minTop)).toFixed(2));
+}
+
 export class DanmakuSystem {
   private layer: HTMLElement | null = null;
   private readonly unsubscribers: Array<() => void> = [];
@@ -104,9 +116,9 @@ export class DanmakuSystem {
   private seq = 0;
 
   constructor(options: DanmakuOptions = {}) {
-    this.laneCount = Math.max(3, options.laneCount ?? 7);
-    this.maxConcurrent = Math.max(4, options.maxConcurrent ?? 24);
-    this.laneCooldownMs = Math.max(250, options.laneCooldownMs ?? 1250);
+    this.laneCount = Math.max(3, options.laneCount ?? DEFAULT_DANMAKU_LANE_COUNT);
+    this.maxConcurrent = Math.max(4, options.maxConcurrent ?? DEFAULT_DANMAKU_MAX_CONCURRENT);
+    this.laneCooldownMs = Math.max(250, options.laneCooldownMs ?? 1350);
     this.nowFn = options.now ?? (() => Date.now());
     this.laneReadyAtMs = new Array<number>(this.laneCount).fill(0);
   }
@@ -289,7 +301,7 @@ export class DanmakuSystem {
     const el = document.createElement('div');
     el.className = `hh-danmaku-item hh-danmaku-${record.size}${record.emphasis ? ' is-emphasis' : ''}`;
     el.textContent = record.text;
-    const topPercent = 11 + record.lane * 5.8;
+    const topPercent = computeDanmakuLaneTopPercent(record.lane, this.laneCount);
     el.style.top = `${topPercent}%`;
     el.style.color = record.color;
     el.style.animationDuration = `${record.durationSec}s`;

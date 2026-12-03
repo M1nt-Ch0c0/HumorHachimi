@@ -328,12 +328,26 @@ export class UIManager implements IUIManager {
   }
 
   private applyPhase(next: GamePhase, bossId?: BossId): void {
+    const prevPhase = this.currentPhase;
+    const bossChanged = Boolean(bossId && bossId !== this.activeBossId);
     this.currentPhase = next;
     if (bossId) {
       this.activeBossId = bossId;
     }
     this.paused = false;
     this.pauseEl?.classList.add('hh-hidden');
+
+    // Clear stale flying danmaku on phase boundaries or boss switches
+    if (
+      bossChanged ||
+      next === 'title' ||
+      next === 'intro' ||
+      next === 'hub' ||
+      next === 'boss_intro' ||
+      next === 'ending'
+    ) {
+      this.danmaku.clear();
+    }
 
     // Hide all major layers first
     this.titleEl?.classList.add('hh-hidden');
@@ -355,7 +369,6 @@ export class UIManager implements IUIManager {
         break;
 
       case 'intro':
-        this.danmaku.clear();
         this.cutscene?.start();
         break;
 
@@ -369,10 +382,11 @@ export class UIManager implements IUIManager {
       case 'boss_intro': {
         this.lastDefeatByTruck = false;
         this.lastUnlockedRootId = null;
+        const bossCfg = this.findBossConfig(this.activeBossId);
+        this.hudView?.resetLogs(bossCfg.name);
         this.renderBossIntroContent(this.activeBossId);
         this.bossIntroEl?.classList.remove('hh-hidden');
         this.ctx?.events.emit('audio:play', { type: 'boss_intro_gong', volume: 0.9 });
-        const bossCfg = this.findBossConfig(this.activeBossId);
         if (bossCfg.danmakuPool.length > 0) {
           this.ctx?.events.emit('danmaku:push', {
             text: bossCfg.danmakuPool[0],
@@ -384,16 +398,17 @@ export class UIManager implements IUIManager {
         break;
       }
 
-      case 'combat':
+      case 'combat': {
+        const bossCfg = this.findBossConfig(this.activeBossId);
+        if (prevPhase !== 'boss_intro' || bossChanged) {
+          this.hudView?.resetLogs(bossCfg.name);
+        }
         this.hudView?.show();
         this.hudView?.setMuted(this.muted);
         this.hudView?.setDanmakuEnabled(this.danmaku.isEnabled());
-        this.hudView?.pushLog({
-          level: 'SYS',
-          message: `切入战局：${this.findBossConfig(this.activeBossId).name}`,
-        });
         this.playPhaseBgm('combat');
         break;
+      }
 
       case 'victory':
         this.renderVictoryContent(this.activeBossId);

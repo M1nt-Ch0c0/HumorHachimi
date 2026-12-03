@@ -474,8 +474,8 @@ export class GameApp implements IGameContext {
     this.activeBossId = bossId;
     this.activeTrucks = [];
 
-    // Avoid duplicate generic canopies if boss manages its own custom destructible shelters
-    const renderGenericCovers = !hasDynamicShelters(boss);
+    // Avoid duplicate generic canopies if boss manages its own custom shelters or 博古架
+    const renderGenericCovers = !hasDynamicShelters(boss) && bossId !== 'maodie_truck';
     this.buildArenaVisuals(boss.config.arena, renderGenericCovers);
     this.player.resetForArena({ x: 0, y: 0, z: Math.min(8, boss.config.arena.radius * 0.45) });
     this.scene.add(boss.mesh);
@@ -489,7 +489,7 @@ export class GameApp implements IGameContext {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xffe6c7, 0x261d18, 0.72);
+    const hemi = new THREE.HemisphereLight(0xffe6c7, 0x261d18, 1.05);
     this.scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xffdfaa, 1.55);
@@ -505,6 +505,10 @@ export class GameApp implements IGameContext {
     keyLight.shadow.camera.bottom = -d;
     keyLight.shadow.bias = -0.0005;
     this.scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xfff1dc, 0.45);
+    fillLight.position.set(-6, 12, 18);
+    this.scene.add(fillLight);
 
     const rimLight = new THREE.DirectionalLight(0xff7744, 0.65);
     rimLight.position.set(-16, 10, -14);

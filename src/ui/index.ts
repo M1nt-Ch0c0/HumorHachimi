@@ -1,4 +1,9 @@
-export { DanmakuSystem } from '@/ui/DanmakuSystem';
+export {
+  DEFAULT_DANMAKU_LANE_COUNT,
+  DEFAULT_DANMAKU_MAX_CONCURRENT,
+  DanmakuSystem,
+  computeDanmakuLaneTopPercent,
+} from '@/ui/DanmakuSystem';
 export type { ActiveDanmakuRecord, DanmakuOptions } from '@/ui/DanmakuSystem';
 
 export { HudView, deriveBossStatusChips, derivePlayerStatusChips, formatCombatEventLog } from '@/ui/HudView';

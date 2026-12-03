@@ -9,7 +9,12 @@ import type {
   PlayerState,
   RootId,
 } from '@/types/game';
-import { DanmakuSystem } from '@/ui/DanmakuSystem';
+import {
+  DEFAULT_DANMAKU_LANE_COUNT,
+  DEFAULT_DANMAKU_MAX_CONCURRENT,
+  DanmakuSystem,
+  computeDanmakuLaneTopPercent,
+} from '@/ui/DanmakuSystem';
 import {
   deriveBossStatusChips,
   derivePlayerStatusChips,
@@ -324,6 +329,26 @@ describe('DanmakuSystem', () => {
 
     danmaku.dispose();
   });
+
+  it('confines default danmaku lanes to upper 12%-32% band with max 7 simultaneous items', () => {
+    expect(DEFAULT_DANMAKU_LANE_COUNT).toBeLessThanOrEqual(5);
+    expect(DEFAULT_DANMAKU_MAX_CONCURRENT).toBe(7);
+
+    for (let lane = 0; lane < DEFAULT_DANMAKU_LANE_COUNT; lane++) {
+      const top = computeDanmakuLaneTopPercent(lane, DEFAULT_DANMAKU_LANE_COUNT);
+      expect(top).toBeGreaterThanOrEqual(12);
+      expect(top).toBeLessThanOrEqual(32);
+    }
+
+    const danmaku = new DanmakuSystem({ now: () => 10_000 });
+    const events = new EventBus();
+    danmaku.init(null, events);
+    for (let i = 0; i < 12; i++) {
+      danmaku.push({ text: `弹幕 #${i}` });
+    }
+    expect(danmaku.getActiveRecords().length).toBe(7);
+    danmaku.dispose();
+  });
 });
 
 describe('OpeningCutscene', () => {
@@ -501,6 +526,38 @@ describe('HudView Helpers & UIManager Phase Orchestration', () => {
       expect(ui.isMuted()).toBe(true);
       expect(ui.toggleDanmaku()).toBe(false);
       expect(ui.getDanmakuSystem().isEnabled()).toBe(false);
+
+      ui.dispose();
+    });
+  });
+
+  it('clears stale danmaku and resets HUD system log when switching bosses or phases', () => {
+    withFakeDocument(() => {
+      const { ctx, events } = makeMockContext('combat');
+      const root = new FakeElement('div') as unknown as HTMLElement;
+      const danmakuLayer = new FakeElement('div') as unknown as HTMLElement;
+
+      const ui = new UIManager();
+      ui.init(root, danmakuLayer, ctx);
+
+      // Simulate Boss 5 (OIIA) emitting danmaku & custom log
+      ctx.setPhase('combat', 'oiia_cat');
+      events.emit('danmaku:push', { text: 'O-I-I-A-O-I-I-A!!' });
+      ui.getHudView()?.pushLog({ level: 'WARN', message: 'Happy 1.35x 残留日志' });
+      expect(ui.getDanmakuSystem().getActiveRecords().some((r) => r.text.includes('O-I-I-A'))).toBe(true);
+      expect(ui.getHudView()?.getLogs().some((l) => l.message.includes('Happy 1.35x'))).toBe(true);
+
+      // Switching directly to Boss 6 combat clears Boss 5 danmaku and resets HUD log!
+      ctx.setPhase('combat', 'maodie_truck');
+      expect(ui.getDanmakuSystem().getActiveRecords().length).toBe(0);
+      expect(ui.getHudView()?.getLogs().some((l) => l.message.includes('Happy 1.35x'))).toBe(false);
+      expect(ui.getHudView()?.getLogs().some((l) => l.message.includes('圆头耄耋'))).toBe(true);
+
+      // Returning to hub also clears any lingering danmaku
+      events.emit('danmaku:push', { text: '百吨王来了！' });
+      expect(ui.getDanmakuSystem().getActiveRecords().length).toBe(1);
+      ctx.setPhase('hub');
+      expect(ui.getDanmakuSystem().getActiveRecords().length).toBe(0);
 
       ui.dispose();
     });

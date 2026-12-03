@@ -437,6 +437,20 @@ export class HudView {
     return [...this.logs];
   }
 
+  resetLogs(bossName?: string): void {
+    this.logs = [
+      { level: 'SYS', message: '王不见王：歪斜锁头模块已锁定' },
+      { level: 'OK', message: '口香糖与快递纸箱已就绪' },
+      {
+        level: 'SYS',
+        message: bossName ? `切入战局：${bossName}` : '天命咪底层代码已重启',
+      },
+    ];
+    this.toastTimer = 0;
+    this.toastEl?.classList.add('hh-hidden');
+    this.renderLogs();
+  }
+
   pushStatusEffectLog(target: 'player' | 'boss', effect: StatusEffectInstance): void {
     const mapped = EFFECT_CHIP_MAP[effect.effect];
     if (!mapped) return;
