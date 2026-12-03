@@ -1,22 +1,78 @@
 # 哈神话·老悟 (HumorHachimi)
 
-> 圆头耄耋大战大卡车不幸陨落，六根散落六界；天命咪踏上寻根之路，以老吴撼地掌与王不见王斜角镜头，重铸哈基米荣光！
+> **直面百吨大运 · 重走哈气西行**
+>
+> 昔日圆哈镇，白手套院中，橘白战神「圆头耄耋」在绝命国道与「百吨王·大运重卡」正面交锋，不幸物理飞升，一身修为化作**六根**散落六界猫域。
+> 唯有戴上快递纸箱、淡定嚼着口香糖的**「天命咪」**，能踏上寻根之路，重铸哈基米荣光！
 
-3D Web Meme Action Boss-Rush Game built with **Vite + TypeScript + Three.js**.
+一款基于 **Vite + TypeScript + Three.js + Web Audio API** 打造的 3D 纯程序化中式黑神话风格 **哈基米迷因动作 Boss-Rush 网页游戏**（零外部贴图/音频依赖，100% 实时程序化建模与合成器音效）。
 
-## Quick Start
+---
+
+## 核心特色与「哈基米底层屎山代码」机制
+
+- **🔒 强制锁头 + 歪斜镜头（「王不见王」Camera Invariant）**：进入战斗后视角**永久强制锁定 Boss**（不可解锁），并保持 `5°–12°` 动态倾斜 Dutch Angle——对峙越近、磁吸越强，镜头歪得越离谱！
+- **🧲 猫-猫「自动吸附」与「王不见王」环绕**：两只猫一进入交战圈就互相磁吸贴近并产生侧向绕圈张力（按下 `Space` 液体滑步获得 `0.38s` 吸附免疫，确保手感干脆利落）。
+- **🚛 大卡车「自动吸附」（百吨王物理黑洞）**：绝命国道与终局决战中，「百吨王·大运重卡」车头进气格栅自带恐怖磁吸力场，发呆就会被丝滑吸进车底！（支持横向液体滑步、躲博古架掩体、幽闭纸箱弹反或香蕉皮让卡车 35° 漂移打滑！）
+- **📦 幽闭牛逼症（头顶遮挡无敌弹反）**：按下 `R` 在头顶瞬刷「哈基米速递」纸箱，获得 `1.4s` 绝对无敌与高频哈气；成功弹反敌招返还 `+40` 哈气并巨额削韧；如果没人打你，小猫探头尴尬发出 `Huh?`！
+- **🍬 嚼口香糖回血**：按下 `E` 吹大粉红口香糖泡泡，3 跳回复 `38%`（拥有「鼻嗅鲜」达 `48%`）生命值，面对屎山代码依然松弛。
+- **✋ 零帧起手·老吴撼地掌**：按下 `K / 右键` 短冲急刹双爪拍地，自带空耳「老——吴——！」与强削韧，可砸碎老吴头顶遮挡物、给 Happy 猫放气、打断 Boss 嚼口香糖！
+- **🎬 黑神话水墨 6 幕开场过场 + B 站实时弹幕 + 哈基米屎山图鉴 + 纯 Web Audio 程序化电音/民乐 BGM**。
+
+---
+
+## 六大迷因 Boss 与六根系统 (6 Bosses & 6 Roots)
+
+| 回目 | Boss 名称 | 核心迷因机制与反制 | 掉落根器 |
+|---|---|---|---|
+| **第一回** | **无极乐 · Happy 巨化咪** (`happy_cat`) | 直立连跳 5 档巨化 (`1.0x→2.8x`) 与超大音符冲击波；蓄力期用老吴撼地掌/哈气波将其放气缩回原形！ | **眼看哈** (`eye_happy`)：6 连击膨胀至 `1.25x`、范围 +25%、4 段轻击彩虹爆破 |
+| **第二回** | **挑食判官 · 新鲜哥** (`fresh_bro`) | 场上刷新鲜猫粮 vs 过期陈粮；把陈粮踢给新鲜哥触发 3s「听泉嫌弃大破防」；二阶段埋屎扬尘 + 虚空索敌！ | **鼻嗅鲜** (`nose_fresh`)：口香糖提速 35%/多回 10% HP、每 20s 刷新鲜猫粮(+25% 攻速) |
+| **第三回** | **棘背道祖 · 老吴** (`lao_wu`) | 钻进 3 处可破坏掩体触发「幽闭牛逼症无敌」、低血量坐地「嚼口香糖回血」、二阶段天花板花洒触发棘背龙应激！ | **耳听吴** (`ear_laowu`)：老吴撼地掌双震波 + 0.3s 棘背龙霸体、遮挡物/纸箱下下击 2x 伤害 |
+| **第四回** | **破防泪海 · 香蕉哭泣魔 & 邪恶银渐层** (`banana_silver`) | 哭泣泪池减速 + 漫天香蕉皮 + 空中阴险银渐层；引邪恶银渐层踩中香蕉皮双双打滑破防！ | **舌尝蕉** (`tongue_banana`)：液体滑步在起点掉落「委屈香蕉皮」，令 Boss（含百吨王）打滑破防！ |
+| **第五回** | **超频陀螺 · OIIA 旋转猫** (`oiia_cat`) | 赛博盲猫听声辨位、150 BPM Psytrance 光速自转；在霓虹低音炮音响柱前哈气诱撞，将其撞晕停转！ | **身本旋** (`body_oiia`)：Q 哈气波附带 `0.8s` OIIA 360° 150% 反弹护盾、闪避附带虚空索敌反击 |
+| **第六回** | **圆头耄耋残影 × 百吨王大运重卡** (`maodie_truck`) | 一阶段白手套院子博古架宗师对决 + 绝命国道大运吸力；二阶段 11m 百吨王破墙而入，黑洞格栅吸力 & 香蕉皮 35° 侧倾破防！ | **意吸运** (`mind_truck`)：免疫一切大卡车自动吸附、随时解锁 `F` 键南北绿豆曼波奥义、佩戴金色圆头光环 |
+
+---
+
+## 操作按键 (Controls)
+
+| 按键 | 技能 / 功能 |
+|---|---|
+| `W / A / S / D` 或方向键 | 相对锁定 Boss 极坐标绕圈踱步 / 进退 |
+| `J` / 鼠标左键 | **空气猫拳**（4 段高速连击，积攒哈气值） |
+| `K` / 鼠标右键 | **老吴撼地掌**（重击破防、砸碎遮挡、打断回血） |
+| `Space` / `Shift` | **液体滑步**（`0.32s` 无敌帧 + 吸附免疫；极限闪避触发「凌晨三点跑酷」） |
+| `E` | **嚼口香糖回血**（消耗 1 颗口香糖，3 跳回血） |
+| `Q` | **哈气波 / 自动吸附飞扑**（50 哈气：近距清弹幕冲击波 / 中距磁吸贴脸飞扑） |
+| `R` | **幽闭纸箱**（9s CD，`1.4s` 幽闭无敌弹反，挡招返还 +40 哈气） |
+| `F` | **天命奥义·南北绿豆曼波阵**（100 哈气，终局二阶段或集齐「意吸运」释放） |
+| `Tab` / `M` / `Esc` | 暂停 / 查看哈基米屎山图鉴 |
+
+---
+
+## 本地运行与测试 (Quick Start)
 
 ```bash
 npm install
-npm run dev
+npm run dev       # 启动 Vite 本地开发服务器 (http://localhost:5173)
+npm run typecheck # TypeScript 严格类型检查
+npm test          # 运行全部 Vitest 单元测试与端到端集成测试
+npm run build     # 构建生产包 (dist/)
+npm run preview   # 预览生产构建
 ```
 
-## Scripts
+---
 
-- `npm run dev` — Start Vite development server
-- `npm run build` — Typecheck and build production bundle
-- `npm run preview` — Preview production build
-- `npm run test` — Run Vitest unit tests
-- `npm run typecheck` — Run TypeScript strict type checking
+## 项目架构
 
-*(Documentation & full meme encyclopedia will be expanded upon completion of all modules.)*
+```text
+src/
+├── types/game.ts          # 全局强类型协议与子系统接口
+├── core/                  # GameApp、EventBus、InputManager、CameraController、CombatPhysics、ProceduralCatBuilder
+├── player/                # 天命咪 PlayerController & 六根系统 SixRoots
+├── bosses/                # BaseBoss、BossData、BossRegistry、ArenaDecor、TruckMeshBuilder 及六大 Boss
+├── audio/                 # 100% Web Audio 程序化 SFX 合成器 + 4 曲风 BGM Sequencer
+├── vfx/                   # 15 种 3D 迷因粒子/冲击波/漂浮中文飘字特效系统
+├── ui/                    # 黑神话水墨 6 幕开场、圆哈镇大厅、HUD、B 站弹幕、屎山图鉴
+└── main.ts                # 全模块装配入口与 window.__HUMOR_HACHIMI__ 调试句柄
+```

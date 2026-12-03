@@ -24,13 +24,36 @@ import type {
   IPlayerController,
   IUIManager,
   IVfxManager,
+  OverheadCoverZone,
   PlayerState,
   RootId,
   TruckHazardState,
 } from '@/types/game';
 
+export interface GameAppOptions {
+  /** Optional renderer override (e.g., lightweight stub for headless Node tests) */
+  renderer?: THREE.WebGLRenderer;
+}
+
+interface BossWithDynamicShelters extends IBossInstance {
+  getShelters(): ReadonlyArray<{ id: string; zone: OverheadCoverZone; intact: boolean }>;
+}
+
+function hasDynamicShelters(boss: IBossInstance | null): boss is BossWithDynamicShelters {
+  return Boolean(boss && typeof (boss as Partial<BossWithDynamicShelters>).getShelters === 'function');
+}
+
+const ALL_SIX_ROOTS: readonly RootId[] = [
+  'eye_happy',
+  'nose_fresh',
+  'ear_laowu',
+  'tongue_banana',
+  'body_oiia',
+  'mind_truck',
+] as const;
+
 /**
- * Main HumorHachimi 3D Application orchestrator.
+ * Main 《哈神话·老悟》 (HumorHachimi) 3D Application orchestrator.
  * Owns Three.js renderer, scene, lighting, arena geometry, resize handler,
  * clamped-dt game loop, phase state machine, and clean dependency-injection
  * hooks for Player, Bosses, Audio, VFX, and UI modules.
@@ -43,6 +66,7 @@ export class GameApp implements IGameContext {
   readonly input: InputManager;
   readonly physics: CombatPhysics;
   readonly cameraController: CameraController;
+  readonly audio: IAudioEngine;
 
   private readonly container: HTMLElement;
   private readonly uiRoot: HTMLElement;
@@ -50,7 +74,6 @@ export class GameApp implements IGameContext {
 
   private readonly player: IPlayerController;
   private readonly bossRegistry: IBossRegistry;
-  private readonly audio: IAudioEngine;
   private readonly vfx: IVfxManager;
   private readonly ui: IUIManager;
 
@@ -75,6 +98,7 @@ export class GameApp implements IGameContext {
     uiRoot: HTMLElement,
     danmakuLayer: HTMLElement,
     modules: GameAppModules = {},
+    options: GameAppOptions = {},
   ) {
     this.container = container;
     this.uiRoot = uiRoot;
@@ -89,24 +113,32 @@ export class GameApp implements IGameContext {
     this.scene.background = new THREE.Color(DEFAULT_ARENA.skyColor);
     this.scene.fog = new THREE.FogExp2(DEFAULT_ARENA.fogColor, DEFAULT_ARENA.fogDensity);
 
-    const width = Math.max(1, container.clientWidth || window.innerWidth);
-    const height = Math.max(1, container.clientHeight || window.innerHeight);
+    const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const width = Math.max(1, container.clientWidth || winW);
+    const height = Math.max(1, container.clientHeight || winH);
 
     this.camera = new THREE.PerspectiveCamera(54, width / height, 0.1, 220);
     this.camera.position.set(0, 6, 13);
     this.cameraController = new CameraController(this.camera);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(width, height);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-    this.container.appendChild(this.renderer.domElement);
+    if (options.renderer) {
+      this.renderer = options.renderer;
+    } else {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setSize(width, height);
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.12;
+      if (this.renderer.domElement && typeof this.container.appendChild === 'function') {
+        this.container.appendChild(this.renderer.domElement);
+      }
+    }
 
     // Plugged or default subsystems
     this.player = modules.player ?? new StubPlayerController();
@@ -116,7 +148,7 @@ export class GameApp implements IGameContext {
     this.ui = modules.ui ?? new StubUIManager();
 
     this.setupLighting();
-    this.buildArenaVisuals(this.activeArena);
+    this.buildArenaVisuals(this.activeArena, true);
     this.wireCoreEvents();
 
     // Initialize subsystems
@@ -127,21 +159,25 @@ export class GameApp implements IGameContext {
     this.scene.add(this.player.mesh);
     this.ui.init(this.uiRoot, this.danmakuLayer, this);
 
-    window.addEventListener('resize', this.handleResize);
-    window.addEventListener('pointerdown', this.handleAudioUnlock, { once: true });
-    window.addEventListener('keydown', this.handleAudioUnlock, { once: true });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.handleResize);
+      window.addEventListener('pointerdown', this.handleAudioUnlock, { once: true });
+      window.addEventListener('keydown', this.handleAudioUnlock, { once: true });
+    }
   }
 
   start(): void {
     if (this.running) return;
     this.running = true;
-    this.lastTimestamp = performance.now();
-    this.rafId = requestAnimationFrame(this.tick);
+    this.lastTimestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (typeof requestAnimationFrame === 'function') {
+      this.rafId = requestAnimationFrame(this.tick);
+    }
   }
 
   stop(): void {
     this.running = false;
-    if (this.rafId !== null) {
+    if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
@@ -158,10 +194,25 @@ export class GameApp implements IGameContext {
     }
     this.phase = next;
     this.paused = false;
+    this.physics.resetHitstop();
+
+    // Stop previous BGM before non-looping dramatic stings / cutscenes
+    if (
+      next === 'intro' ||
+      next === 'boss_intro' ||
+      next === 'victory' ||
+      next === 'defeat' ||
+      next === 'ending'
+    ) {
+      this.events.emit('audio:stop', { allBgm: true });
+    }
 
     if (next === 'boss_intro' || next === 'combat') {
       const targetBossId = bossId ?? this.activeBossId;
-      const shouldSpawn = !this.activeBoss || this.activeBoss.config.id !== targetBossId || prev !== 'boss_intro';
+      const shouldSpawn =
+        !this.activeBoss ||
+        this.activeBoss.config.id !== targetBossId ||
+        prev !== 'boss_intro';
       if (shouldSpawn) {
         this.spawnBoss(targetBossId);
       }
@@ -175,12 +226,17 @@ export class GameApp implements IGameContext {
     } else if (next === 'hub' || next === 'title' || next === 'intro' || next === 'ending') {
       this.clearActiveBoss();
       this.activeTrucks = [];
-      this.buildArenaVisuals(DEFAULT_ARENA);
+      this.vfx.clear();
+      this.buildArenaVisuals(DEFAULT_ARENA, true);
       this.player.resetForArena({ x: 0, y: 0, z: 4 });
       this.cameraController.setCombatLock(false);
     }
 
-    this.events.emit('phase:change', { from: prev, to: next, bossId: bossId ?? this.activeBossId });
+    this.events.emit('phase:change', {
+      from: prev,
+      to: next,
+      bossId: bossId ?? this.activeBossId,
+    });
   }
 
   getActiveTrucks(): TruckHazardState[] {
@@ -198,6 +254,17 @@ export class GameApp implements IGameContext {
   }
 
   getActiveArena(): ArenaConfig {
+    // Dynamically filter overhead covers when active boss manages destructible shelters (e.g. LaoWuBoss)
+    if (hasDynamicShelters(this.activeBoss)) {
+      const intactCovers = this.activeBoss
+        .getShelters()
+        .filter((s) => s.intact)
+        .map((s) => s.zone);
+      return {
+        ...this.activeArena,
+        overheadCovers: intactCovers,
+      };
+    }
     return this.activeArena;
   }
 
@@ -207,6 +274,10 @@ export class GameApp implements IGameContext {
 
   getBossState(): BossState | null {
     return this.activeBoss ? this.activeBoss.getState() : null;
+  }
+
+  getActiveBossInstance(): IBossInstance | null {
+    return this.activeBoss;
   }
 
   getBossRegistry(): IBossRegistry {
@@ -230,54 +301,48 @@ export class GameApp implements IGameContext {
     }
   }
 
+  grantAllRoots(): void {
+    const configs = this.bossRegistry.listConfigs();
+    for (const rootId of ALL_SIX_ROOTS) {
+      const bossId = configs.find((c) => c.rootReward === rootId)?.id ?? 'maodie_truck';
+      this.grantRoot(rootId, bossId);
+    }
+  }
+
+  /**
+   * Pushes the currently active boss across its Phase 2 threshold for deterministic
+   * verification & showcase testing.
+   */
+  triggerActiveBossPhase2(): boolean {
+    if (!this.activeBoss) return false;
+    const state = this.activeBoss.getState();
+    if (!state.alive || state.phase === 2) return false;
+
+    const targetHp = Math.floor(state.maxHp * this.activeBoss.config.phase2Threshold) - 1;
+    const delta = Math.max(1, state.hp - targetHp);
+    this.events.emit('combat:damage', {
+      source: 'player',
+      target: 'boss',
+      amount: delta,
+      knockback: 0,
+      direction: { x: 0, y: 0, z: -1 },
+      attackName: '天命试炼·破阶一击',
+      isHeavy: true,
+      ignoreInvincibility: true,
+    });
+    return this.activeBoss.getState().phase === 2;
+  }
+
   triggerHitstop(seconds: number): void {
     this.physics.triggerHitstop(seconds);
   }
 
-  dispose(): void {
-    this.stop();
-    window.removeEventListener('resize', this.handleResize);
-    window.removeEventListener('pointerdown', this.handleAudioUnlock);
-    window.removeEventListener('keydown', this.handleAudioUnlock);
-
-    for (const unsub of this.unsubscribers) {
-      unsub();
-    }
-    this.unsubscribers.length = 0;
-
-    this.clearActiveBoss();
-    this.clearArenaVisuals();
-    this.input.detach();
-    this.player.dispose();
-    this.audio.dispose();
-    this.vfx.dispose();
-    this.ui.dispose();
-    this.events.clear();
-
-    this.renderer.dispose();
-    if (this.renderer.domElement.parentElement) {
-      this.renderer.domElement.parentElement.removeChild(this.renderer.domElement);
-    }
-  }
-
-  private readonly handleAudioUnlock = (): void => {
-    this.audio.unlock();
-  };
-
-  private readonly handleResize = (): void => {
-    const width = Math.max(1, this.container.clientWidth || window.innerWidth);
-    const height = Math.max(1, this.container.clientHeight || window.innerHeight);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
-  };
-
-  private readonly tick = (timestamp: number): void => {
-    if (!this.running) return;
-    this.rafId = requestAnimationFrame(this.tick);
-
-    const rawDt = Math.max(0, Math.min(0.05, (timestamp - this.lastTimestamp) / 1000));
-    this.lastTimestamp = timestamp;
+  /**
+   * Advances one simulation & render step. Called by `requestAnimationFrame`
+   * and exposed publicly for deterministic headless integration testing.
+   */
+  step(rawDt: number): void {
+    const clampedDt = Math.max(0, Math.min(0.05, rawDt));
 
     const inputSnap = this.input.getSnapshot();
     if (inputSnap.menuPressed && (this.phase === 'combat' || this.phase === 'hub')) {
@@ -286,11 +351,11 @@ export class GameApp implements IGameContext {
     }
 
     if (!this.paused) {
-      const simDt = this.physics.stepHitstop(rawDt);
+      const simDt = this.physics.stepHitstop(clampedDt);
 
       if (this.phase === 'boss_intro') {
-        this.bossIntroTimer -= rawDt;
-        if (this.bossIntroTimer <= 0 || inputSnap.confirmPressed) {
+        this.bossIntroTimer -= clampedDt;
+        if (this.bossIntroTimer <= 0 || inputSnap.confirmPressed || inputSnap.dodgePressed) {
           this.setPhase('combat', this.activeBossId);
         }
       }
@@ -311,7 +376,7 @@ export class GameApp implements IGameContext {
             this.grantRoot(this.activeBoss.config.rootReward, this.activeBoss.config.id);
             this.events.emit('combat:event', {
               kind: 'boss_defeated',
-              timestamp: performance.now(),
+              timestamp: Date.now(),
               label: postBoss.name,
             });
             const nextPhase = this.collectedRoots.size >= 6 ? 'ending' : 'victory';
@@ -319,7 +384,7 @@ export class GameApp implements IGameContext {
           } else if (updatedPlayer.hp <= 0 || updatedPlayer.action === 'dead') {
             this.events.emit('combat:event', {
               kind: 'player_defeated',
-              timestamp: performance.now(),
+              timestamp: Date.now(),
             });
             this.setPhase('defeat', this.activeBoss.config.id);
           }
@@ -332,7 +397,7 @@ export class GameApp implements IGameContext {
       const bossState = this.activeBoss ? this.activeBoss.getState() : null;
 
       this.cameraController.update(
-        rawDt,
+        clampedDt,
         this.phase,
         playerState.position,
         bossState ? bossState.position : null,
@@ -346,18 +411,72 @@ export class GameApp implements IGameContext {
       );
     }
 
-    this.ui.update(rawDt);
+    this.ui.update(clampedDt);
     this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
+  }
+
+  dispose(): void {
+    this.stop();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.handleResize);
+      window.removeEventListener('pointerdown', this.handleAudioUnlock);
+      window.removeEventListener('keydown', this.handleAudioUnlock);
+    }
+
+    for (const unsub of this.unsubscribers) {
+      unsub();
+    }
+    this.unsubscribers.length = 0;
+
+    this.clearActiveBoss();
+    this.clearArenaVisuals();
+    this.input.detach();
+    this.player.dispose();
+    this.audio.dispose();
+    this.vfx.dispose();
+    this.ui.dispose();
+    this.events.clear();
+
+    this.renderer.dispose();
+    if (this.renderer.domElement?.parentElement) {
+      this.renderer.domElement.parentElement.removeChild(this.renderer.domElement);
+    }
+  }
+
+  private readonly handleAudioUnlock = (): void => {
+    this.audio.unlock();
+  };
+
+  private readonly handleResize = (): void => {
+    if (typeof window === 'undefined') return;
+    const width = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const height = Math.max(1, this.container.clientHeight || window.innerHeight);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height);
+  };
+
+  private readonly tick = (timestamp: number): void => {
+    if (!this.running) return;
+    this.rafId = requestAnimationFrame(this.tick);
+
+    const rawDt = (timestamp - this.lastTimestamp) / 1000;
+    this.lastTimestamp = timestamp;
+    this.step(rawDt);
   };
 
   private spawnBoss(bossId: BossId): void {
     this.clearActiveBoss();
+    this.vfx.clear();
     const boss = this.bossRegistry.createBoss(bossId, this);
     this.activeBoss = boss;
     this.activeBossId = bossId;
     this.activeTrucks = [];
-    this.buildArenaVisuals(boss.config.arena);
+
+    // Avoid duplicate generic canopies if boss manages its own custom destructible shelters
+    const renderGenericCovers = !hasDynamicShelters(boss);
+    this.buildArenaVisuals(boss.config.arena, renderGenericCovers);
     this.player.resetForArena({ x: 0, y: 0, z: Math.min(8, boss.config.arena.radius * 0.45) });
     this.scene.add(boss.mesh);
   }
@@ -392,7 +511,7 @@ export class GameApp implements IGameContext {
     this.scene.add(rimLight);
   }
 
-  private buildArenaVisuals(arena: ArenaConfig): void {
+  private buildArenaVisuals(arena: ArenaConfig, renderGenericCovers: boolean): void {
     this.clearArenaVisuals();
     this.activeArena = arena;
 
@@ -404,7 +523,10 @@ export class GameApp implements IGameContext {
     // Ground plane
     const floorGeo =
       arena.shape === 'rect'
-        ? new THREE.PlaneGeometry((arena.halfWidth ?? arena.radius) * 2, (arena.halfDepth ?? arena.radius) * 2)
+        ? new THREE.PlaneGeometry(
+            (arena.halfWidth ?? arena.radius) * 2,
+            (arena.halfDepth ?? arena.radius) * 2,
+          )
         : new THREE.CircleGeometry(arena.radius, 64);
     const floorMat = new THREE.MeshStandardMaterial({
       color: arena.floorColor,
@@ -443,54 +565,54 @@ export class GameApp implements IGameContext {
     innerRing.position.y = 0.015;
     group.add(innerRing);
 
-    // Visual canopies for 幽闭牛逼症 overhead cover zones
-    for (const zone of arena.overheadCovers) {
-      const canopyGroup = new THREE.Group();
-      canopyGroup.position.set(zone.center.x, 0, zone.center.z);
+    // Visual canopies for 幽闭牛逼症 overhead cover zones (skipped when Boss renders its own)
+    if (renderGenericCovers) {
+      for (const zone of arena.overheadCovers) {
+        const canopyGroup = new THREE.Group();
+        canopyGroup.position.set(zone.center.x, 0, zone.center.z);
 
-      const roof = new THREE.Mesh(
-        new THREE.CylinderGeometry(zone.radius, zone.radius * 1.05, 0.18, 18),
-        new THREE.MeshStandardMaterial({
-          color: 0x8f6b43,
-          roughness: 0.85,
-          transparent: true,
-          opacity: 0.86,
-        }),
-      );
-      roof.position.y = zone.ceilingHeight;
-      roof.castShadow = true;
-      canopyGroup.add(roof);
-
-      // Four slender corner posts
-      const postGeo = new THREE.CylinderGeometry(0.06, 0.08, zone.ceilingHeight, 8);
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.9 });
-      for (let i = 0; i < 4; i++) {
-        const angle = (i * Math.PI) / 2 + Math.PI / 4;
-        const post = new THREE.Mesh(postGeo, postMat);
-        post.position.set(
-          Math.cos(angle) * (zone.radius * 0.78),
-          zone.ceilingHeight * 0.5,
-          Math.sin(angle) * (zone.radius * 0.78),
+        const roof = new THREE.Mesh(
+          new THREE.CylinderGeometry(zone.radius, zone.radius * 1.05, 0.18, 18),
+          new THREE.MeshStandardMaterial({
+            color: 0x8f6b43,
+            roughness: 0.85,
+            transparent: true,
+            opacity: 0.86,
+          }),
         );
-        post.castShadow = true;
-        canopyGroup.add(post);
+        roof.position.y = zone.ceilingHeight;
+        roof.castShadow = true;
+        canopyGroup.add(roof);
+
+        const postGeo = new THREE.CylinderGeometry(0.06, 0.08, zone.ceilingHeight, 8);
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.9 });
+        for (let i = 0; i < 4; i++) {
+          const angle = (i * Math.PI) / 2 + Math.PI / 4;
+          const post = new THREE.Mesh(postGeo, postMat);
+          post.position.set(
+            Math.cos(angle) * (zone.radius * 0.78),
+            zone.ceilingHeight * 0.5,
+            Math.sin(angle) * (zone.radius * 0.78),
+          );
+          post.castShadow = true;
+          canopyGroup.add(post);
+        }
+
+        const safeRing = new THREE.Mesh(
+          new THREE.RingGeometry(zone.radius - 0.12, zone.radius, 32),
+          new THREE.MeshBasicMaterial({
+            color: 0x4cd9a0,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.4,
+          }),
+        );
+        safeRing.rotation.x = -Math.PI / 2;
+        safeRing.position.y = 0.03;
+        canopyGroup.add(safeRing);
+
+        group.add(canopyGroup);
       }
-
-      // Ground highlight ring indicating 幽闭无敌 shelter zone
-      const safeRing = new THREE.Mesh(
-        new THREE.RingGeometry(zone.radius - 0.12, zone.radius, 32),
-        new THREE.MeshBasicMaterial({
-          color: 0x4cd9a0,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.4,
-        }),
-      );
-      safeRing.rotation.x = -Math.PI / 2;
-      safeRing.position.y = 0.03;
-      canopyGroup.add(safeRing);
-
-      group.add(canopyGroup);
     }
 
     this.arenaGroup = group;
